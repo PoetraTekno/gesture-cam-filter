@@ -163,20 +163,27 @@ def draw_ui_overlay(
     cv2.rectangle(overlay, (0, 0), (width, 64), (20, 20, 20), -1)
     cv2.addWeighted(overlay, 0.65, frame, 0.35, 0, frame)
 
-    filter_title = f"Filter [{active_filter}]: {get_filter_name(active_filter)}"
+    is_locked = countdown_remaining is not None and countdown_remaining > 0
+    lock_suffix = " [LOCKED]" if is_locked else ""
+    filter_title = f"Filter [{active_filter}]: {get_filter_name(active_filter)}{lock_suffix}"
     cv2.putText(
         frame,
         filter_title,
         (16, 28),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.75,
-        (255, 255, 255),
+        (0, 255, 255) if is_locked else (255, 255, 255),
         2,
         cv2.LINE_AA,
     )
+    subtitle = (
+        "Filter locked during countdown - pose freely!"
+        if is_locked
+        else "Left: 1-5 fingers (Filter) | Right: Fist / OK (3s Shutter) | Q/ESC: Quit"
+    )
     cv2.putText(
         frame,
-        "Left: 1-5 fingers (Filter) | Right: Fist / OK (3s Shutter) | Q/ESC: Quit",
+        subtitle,
         (16, 52),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.48,
@@ -314,6 +321,7 @@ def main() -> None:
 
             detected_hands: list[tuple[Sequence, str, str]] = []
             now = time.monotonic()
+            filter_locked = countdown_start is not None
 
             if detection_result.hand_landmarks and detection_result.handedness:
                 for idx, hand_landmarks in enumerate(detection_result.hand_landmarks):
@@ -321,19 +329,24 @@ def main() -> None:
                     finger_count = count_raised_fingers(hand_landmarks)
 
                     if hand_label == "Left":
-                        gesture_text = f"{finger_count} finger(s)"
-                        if 1 <= finger_count <= 5:
-                            if pending_filter == finger_count:
-                                pending_filter_frames += 1
-                            else:
-                                pending_filter = finger_count
-                                pending_filter_frames = 1
-
-                            if pending_filter_frames >= FILTER_STABILITY_FRAMES:
-                                active_filter = finger_count
-                        else:
+                        if filter_locked:
+                            gesture_text = f"{finger_count} finger(s) [Locked]"
                             pending_filter = None
                             pending_filter_frames = 0
+                        else:
+                            gesture_text = f"{finger_count} finger(s)"
+                            if 1 <= finger_count <= 5:
+                                if pending_filter == finger_count:
+                                    pending_filter_frames += 1
+                                else:
+                                    pending_filter = finger_count
+                                    pending_filter_frames = 1
+
+                                if pending_filter_frames >= FILTER_STABILITY_FRAMES:
+                                    active_filter = finger_count
+                            else:
+                                pending_filter = None
+                                pending_filter_frames = 0
 
                     elif hand_label == "Right":
                         if is_ok_gesture(hand_landmarks):
@@ -352,6 +365,9 @@ def main() -> None:
                             and (now - last_capture_time) >= CAPTURE_COOLDOWN_SECONDS
                         ):
                             countdown_start = now
+                            filter_locked = True
+                            pending_filter = None
+                            pending_filter_frames = 0
                     else:
                         gesture_text = f"{finger_count} finger(s)"
 
