@@ -46,7 +46,7 @@ python main.py
 - Saat dijalankan pertama kali, program akan mengunduh model `hand_landmarker.task` secara otomatis ke folder `models/` (membutuhkan koneksi internet).
 - Tekan **`Q`** atau **`ESC`** pada jendela kamera untuk keluar dari aplikasi.
 
-## Kontrol Gestur
+## Kontrol Gestur Tangan
 
 | Tangan | Gestur | Aksi |
 | :--- | :--- | :--- |
